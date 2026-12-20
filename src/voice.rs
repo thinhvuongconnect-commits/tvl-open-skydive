@@ -93,6 +93,26 @@ impl Voice {
         if !cfg.enabled {
             bail!("voice input is turned off in the config");
         }
+        if crate::tvl::preview_mode() {
+            if crate::tvl_whisper::enabled() {
+                crate::tvl_whisper::check()?;
+            } else {
+                if cfg.engine != SpeechEngine::System {
+                    bail!("TVL blocks cloud speech; use local system or reviewed Whisper");
+                }
+                // Probe before opening the microphone; never fallback to cloud.
+                let _ = system::Recognizer::new(Some("vi-VN"))?;
+            }
+        }
+        // Separate buffers between sessions. Stopping the mic invalidates pending
+        // transcripts from this session, including slow offline recognition.
+        if crate::tvl::preview_mode() {
+            self.buf = Arc::new(Buf {
+                samples: Mutex::new(Vec::new()),
+                rate: AtomicU32::new(TARGET_RATE),
+                recording: AtomicBool::new(false),
+            });
+        }
         let host = cpal::default_host();
         let device = host
             .default_input_device()
@@ -143,9 +163,10 @@ impl Voice {
         let shared = self.shared.clone();
         let agent = self.agent.clone();
         let vcfg = cfg.clone();
+        let session = self.buf.clone();
         std::thread::Builder::new()
             .name("transcriber".into())
-            .spawn(move || transcriber(shared, agent, vcfg, seg_rx))?;
+            .spawn(move || transcriber(shared, agent, vcfg, session, seg_rx))?;
         let shared = self.shared.clone();
         let agent = self.agent.clone();
         let buf = self.buf.clone();
@@ -158,11 +179,13 @@ impl Voice {
         }
         // With a realtime model set up, the microphone opens a live call:
         // audio and screen video stream straight to the model.
-        let rt = self.shared.config.read().realtime.clone();
-        log::info!("microphone on (live call: {})", rt.enabled && rt.api_key().is_some());
-        if rt.enabled && rt.api_key().is_some() {
-            self.live_requested = true;
-            let _ = self.agent.send(AgentCmd::Live(true));
+        if !crate::tvl::preview_mode() {
+            let rt = self.shared.config.read().realtime.clone();
+            log::info!("microphone on (live call: {})", rt.enabled && rt.api_key().is_some());
+            if rt.enabled && rt.api_key().is_some() {
+                self.live_requested = true;
+                let _ = self.agent.send(AgentCmd::Live(true));
+            }
         }
         self.shared.ui.lock().live_transcript.clear();
         Ok(())
@@ -240,7 +263,7 @@ fn segmenter(
     // On-device: recognise while the user talks (words arrive in ~0.3 s,
     // the agent can be cut off mid-sentence, and a phrase's text is ready
     // the moment they pause). Otherwise phrases go to the server as audio.
-    let live = cfg.engine == SpeechEngine::System;
+    let live = cfg.engine == SpeechEngine::System && !crate::tvl_whisper::enabled();
     let recognizer = if live {
         match system::Recognizer::new(cfg.language.as_deref()) {
             Ok(r) => Some(r),
@@ -524,6 +547,7 @@ fn transcriber(
     shared: Arc<Shared>,
     agent: Sender<AgentCmd>,
     cfg: VoiceConfig,
+    session: Arc<Buf>,
     rx: Receiver<Phrase>,
 ) {
     let http = match reqwest::blocking::Client::builder()
@@ -537,7 +561,7 @@ fn transcriber(
             return;
         }
     };
-    if cfg.engine == SpeechEngine::System
+    if cfg.engine == SpeechEngine::System && !crate::tvl_whisper::enabled()
         && let Err(e) = system::authorize()
     {
         shared.push_feed(crate::shared::FeedKind::Error, format!("Microphone: {e:#}"));
@@ -554,13 +578,18 @@ fn transcriber(
     }
     for phrase in rx.iter() {
         let _done = InFlight(&shared);
+        if crate::tvl::preview_mode() && !session.recording.load(Ordering::SeqCst) { continue; }
         let result = match phrase {
             Phrase::Text(t) => Ok(t),
+            Phrase::Audio(seg, rate) if crate::tvl_whisper::enabled() =>
+                encode_wav(&seg, rate).and_then(crate::tvl_whisper::transcribe),
             Phrase::Audio(seg, rate) => match cfg.engine {
                 SpeechEngine::System => system::transcribe(&seg, rate, cfg.language.as_deref()),
                 SpeechEngine::Api => transcribe(&http, &cfg, &seg, rate),
             },
         };
+        // The mic may have been turned off while the local recognizer worked.
+        if crate::tvl::preview_mode() && !session.recording.load(Ordering::SeqCst) { continue; }
         // In a live session the model hears the audio itself.
         if shared.live.load(Ordering::SeqCst) {
             continue;
@@ -633,7 +662,9 @@ fn transcriber(
                     && !shared.running.load(Ordering::SeqCst)
                     && !crate::intent::wants_computer(&t)
                     && !shared.task_ended_within(60.0);
-                let _ = agent.send(if to_chat { AgentCmd::Chat(t) } else { AgentCmd::Message(t) });
+                if !crate::tvl::preview_mode() || session.recording.load(Ordering::SeqCst) {
+                    let _ = agent.send(if to_chat { AgentCmd::Chat(t) } else { AgentCmd::Message(t) });
+                }
             }
             Err(e) => shared.push_feed(crate::shared::FeedKind::Error, format!("Transcription: {e:#}")),
         }
@@ -726,6 +757,9 @@ mod system {
                     }
                     None => SFSpeechRecognizer::new(),
                 };
+                if crate::tvl::preview_mode() && !recognizer.supportsOnDeviceRecognition() {
+                    bail!("TVL: Vietnamese offline Apple recognizer unavailable; no cloud fallback");
+                }
                 recognizer.setQueue(&NSOperationQueue::new());
                 Ok(Self(recognizer))
             }

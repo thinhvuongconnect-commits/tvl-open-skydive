@@ -292,7 +292,7 @@ impl Agent {
             match cmd {
                 AgentCmd::Message(t) | AgentCmd::Chat(t) if crate::tvl::preview_mode() => self.tvl_direct(&t),
                 AgentCmd::FromApp(_) | AgentCmd::Live(true) if crate::tvl::preview_mode() => {
-                    self.shared.push_feed(FeedKind::System, "TVL: nguồn lệnh bên ngoài và Live cloud bị khóa.".into());
+                    self.shared.push_feed(FeedKind::System, "TVL: nguồn lệnh bên ngoài và Live cloud bị khóa.");
                 }
                 AgentCmd::Message(t) if self.instant(&t) => {}
                 AgentCmd::Message(t) | AgentCmd::FromApp(t) => {
@@ -322,7 +322,7 @@ impl Agent {
             return;
         }
         if !cfg!(target_os = "macos") {
-            self.shared.push_feed(FeedKind::System, "TVL preview: chỉ hỗ trợ macOS.".into());
+            self.shared.push_feed(FeedKind::System, "TVL preview: chỉ hỗ trợ macOS.");
             return;
         }
         let message = match crate::tvl::parse(text) {

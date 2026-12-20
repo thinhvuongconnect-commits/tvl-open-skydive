@@ -11,13 +11,22 @@ Executed:
 - Syntax checks: popup.js and preflight.sh passed.
 
 Initial GitHub Actions run 50668795678: Linux bridge job succeeded; macos-15
-runner reported success for native arm64 architecture check, standalone Rust
-tests and Python/Node bridge tests. Full Cargo test/build was still running
-when this evidence was recorded. See the Actions run for final status.
+runner succeeded for native arm64 architecture check, standalone Rust
+tests and Python/Node bridge tests. Full Cargo test failed at two E0283
+type inference sites in agent.rs. Fix applied in a later commit; revalidation
+required. See the Actions run for final status.
+
+Run 50668965085: macOS 15.8.3 arm64 VirtualMac2,1. Real Chrome offline
+fixture passed all six scenarios (textarea, editable, existing draft, wrong
+chat, ambiguous composer, route change during focus). The preflight found a
+Vietnamese system voice and vi-VN recognizer, but reported on-device
+recognition=false. The new optional local Whisper adapter is not validated
+with real model or microphone; no assets were fetched.
 
 Not verified:
-- Real browser fixture launch blocked: installed Chromium launcher points to a
-  missing browser binary; Playwright browser cache is not available.
+- Real browser fixture launch was blocked in local Linux: installed Chromium
+  launcher points to missing browser binary. The separate macOS Chrome fixture
+  passed; this does not test a real signed-in account.
 - Rust compiler and macOS unavailable locally. Standalone Rust suite ran on
   native CI; full Cargo build awaits final CI status.
 - Actual Chrome native messaging/ChatGPT UI compatibility, Vietnamese microphone

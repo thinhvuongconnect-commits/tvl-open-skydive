@@ -22,6 +22,7 @@ mod guard;
 mod instant;
 mod intent;
 mod tvl;
+mod tvl_whisper;
 mod lessons;
 mod links;
 mod llm;
