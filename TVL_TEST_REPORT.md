@@ -31,8 +31,14 @@ assert this safe default and test both explicit modes, without weakening
 runtime restrictions. A new test asserts private/guide/voice defaults.
 Final Cargo test/build and packaging result still requires CI verification.
 The separate isolated Whisper test run 50669317232 built pinned v1.8.3 CLI,
-verified the pinned model and generated synthetic speech, then started the
-actual adapter test. No real user microphone or data were used.
+verified the pinned model and generated synthetic speech. The actual adapter
+completed but returned an empty transcript, so the test FAILED. Source review
+of the pinned upstream CLI (examples/cli/cli.cpp, fout_factory) showed that
+stdin '-' also defaults to the output name '-', disabling the segment callback.
+The candidate now specifies a non-stdout output base without enabling any file
+output formats, preserves network/write deny, and rejects empty transcripts.
+This correction requires a new synthetic fixture run; it is NOT yet validated.
+No real user microphone or data were used.
 
 Not verified:
 - Real browser fixture launch was blocked in local Linux: installed Chromium

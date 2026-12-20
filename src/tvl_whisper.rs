@@ -74,7 +74,11 @@ mod mac {
         let (root,cli,model) = assets()?;
         let mut child = Command::new("/usr/bin/sandbox-exec")
             .args(["-p",PROFILE]).arg(cli).arg("-m").arg(model)
-            .args(["-l","vi","-nt","-np","-t","4","--no-gpu","-"])
+            // Pinned CLI uses the input name as its default output base. With stdin "-"
+            // it disables the segment callback, silently yielding no text. Set a
+            // non-stdout output base but enable no file output formats. The sandbox
+            // continues to deny all file writes and network access.
+            .args(["-l","vi","-nt","-np","-t","4","--no-gpu","-of","tvl-unused","-"])
             .current_dir(root).env_clear().env("PATH","/usr/bin:/bin")
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
         let mut input = child.stdin.take().ok_or_else(|| anyhow!("missing speech pipe"))?;
@@ -99,7 +103,9 @@ mod mac {
         writer.join().map_err(|_| anyhow!("audio pipe failed"))??;
         let data=reader.join().map_err(|_| anyhow!("text pipe failed"))??;
         if data.len() > 8192 { bail!("offline transcript too large"); }
-        Ok(String::from_utf8(data)?.trim().to_string())
+        let text = String::from_utf8(data)?.trim().to_string();
+        if text.is_empty() { bail!("offline transcript is empty; no cloud fallback"); }
+        Ok(text)
     }
 
     #[cfg(test)]
