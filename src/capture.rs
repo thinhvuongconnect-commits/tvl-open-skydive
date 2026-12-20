@@ -103,6 +103,7 @@ impl LiveFeed {
     /// desktop wallpaper, so check up front. Asks macOS to show its permission
     /// prompt (once per app) when access is missing.
     pub fn screen_access(prompt: bool) -> bool {
+        if crate::tvl::preview_mode() { return false; }
         #[cfg(target_os = "macos")]
         {
             #[link(name = "CoreGraphics", kind = "framework")]
@@ -140,6 +141,7 @@ impl LiveFeed {
             sharp: Mutex::new(None),
             sharp_wanted: AtomicBool::new(false),
         });
+        if crate::tvl::preview_mode() { return feed; }
         let f = feed.clone();
         std::thread::Builder::new()
             .name("live-feed".into())
@@ -150,6 +152,7 @@ impl LiveFeed {
 
     /// Start or stop streaming. Nothing is captured while inactive.
     pub fn set_active(&self, on: bool) {
+        if crate::tvl::preview_mode() { return; }
         let was = self.active.swap(on, Ordering::SeqCst);
         if on && !was {
             let _g = self.wake_lock.lock();
@@ -170,6 +173,7 @@ impl LiveFeed {
 
     /// Start streaming ahead of a session for up to `dur`.
     pub fn warm(&self, dur: Duration) {
+        if crate::tvl::preview_mode() { return; }
         let until = Instant::now() + dur;
         let mut w = self.warm_until.lock();
         if w.is_none_or(|t| t < until) {
@@ -583,6 +587,7 @@ impl LiveFeed {
 /// on Hyprland, except the full-screen overlay. Everywhere else, xcap's
 /// primary monitor.
 pub fn grab_main() -> anyhow::Result<RgbaImage> {
+    if crate::tvl::preview_mode() { anyhow::bail!("TVL preview blocks screen capture"); }
     #[cfg(target_os = "linux")]
     if linux::hyprland() {
         let Some(name) = crate::control::linux::target_output() else {

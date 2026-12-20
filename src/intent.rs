@@ -221,6 +221,15 @@ mod tests {
     }
 
     #[test]
+    fn vietnamese_control_intents() {
+        assert_eq!(classify("Dừng lại!", false, false), Some(Intent::Stop));
+        assert_eq!(classify("Tạm dừng.", false, false), Some(Intent::Pause));
+        assert_eq!(classify("Tiếp tục", false, true), Some(Intent::Resume));
+        assert_eq!(classify("Đừng gửi", true, false), Some(Intent::No));
+        assert!(wants_computer("Em hãy mở Safari"));
+    }
+
+    #[test]
     fn pauses_and_resumes() {
         assert_eq!(classify("Wait, wait.", false, false), Some(Intent::Pause));
         assert_eq!(classify("Hold on a sec", false, false), Some(Intent::Pause));

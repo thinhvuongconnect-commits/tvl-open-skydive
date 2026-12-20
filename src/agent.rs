@@ -317,6 +317,14 @@ impl Agent {
 
     fn tvl_direct(&mut self, text: &str) {
         use crate::tvl::Request;
+        if matches!(crate::intent::classify(text, false, false), Some(crate::intent::Intent::Stop | crate::intent::Intent::Pause)) {
+            crate::speech::stop();
+            return;
+        }
+        if !cfg!(target_os = "macos") {
+            self.shared.push_feed(FeedKind::System, "TVL preview: chỉ hỗ trợ macOS.".into());
+            return;
+        }
         let message = match crate::tvl::parse(text) {
             Some(Request::OpenApp(name)) => match open_app(name) {
                 Ok(()) => format!("Đã yêu cầu mở {name}."),
@@ -338,6 +346,10 @@ impl Agent {
             },
             None => "Bản TVL preview chỉ hỗ trợ mở ứng dụng được phép hoặc 'Giao việc cho Dot: ...'. Chưa bật hội thoại AI hay điều khiển chuột.".into(),
         };
+        if self.shared.config.read().voice.speak_replies {
+            let settings = crate::speech::Settings { api: None, voice: Some("Linh".into()) };
+            crate::speech::speak(&message, &settings);
+        }
         self.shared.push_feed(FeedKind::System, message);
         self.shared.repaint();
     }
@@ -2545,7 +2557,7 @@ fn coordinate_rules(space: CoordinateSpace, w: u32, h: u32) -> String {
 
 #[cfg(target_os = "macos")]
 fn open_app(name: &str) -> Result<()> {
-    let st = std::process::Command::new("open").args(["-a", name]).status()?;
+    let st = std::process::Command::new("/usr/bin/open").args(["-a", name]).status()?;
     if !st.success() {
         anyhow::bail!("no application named {name:?}");
     }
@@ -2608,7 +2620,7 @@ fn open_url_in(url: &str, browser: &str) -> Result<()> {
         if crate::page::show_open_tab(browser, url) {
             return Ok(());
         }
-        let st = std::process::Command::new("open").args(["-a", browser, url]).status()?;
+        let st = std::process::Command::new("/usr/bin/open").args(["-a", browser, url]).status()?;
         if !st.success() {
             anyhow::bail!("no browser named {browser:?}");
         }
@@ -2627,7 +2639,7 @@ fn open_url_in(url: &str, browser: &str) -> Result<()> {
 
 fn open_target(target: &str) -> Result<()> {
     #[cfg(target_os = "macos")]
-    let st = std::process::Command::new("open").arg(target).status()?;
+    let st = std::process::Command::new("/usr/bin/open").arg(target).status()?;
     #[cfg(target_os = "windows")]
     let st = std::process::Command::new("cmd").args(["/C", "start", "", target]).status()?;
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]

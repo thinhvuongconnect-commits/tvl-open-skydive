@@ -334,8 +334,10 @@ fn main() -> anyhow::Result<()> {
     }
     log::info!("accessibility: trusted={}", ax::trusted());
     let feed = capture::LiveFeed::start(shared.clone());
-    watch::start(shared.clone());
-    awake::start(shared.clone());
+    if !crate::tvl::preview_mode() {
+        watch::start(shared.clone());
+        awake::start(shared.clone());
+    }
     let agent = agent::spawn(shared.clone(), feed.clone(), usage.clone());
     if !crate::tvl::preview_mode() {
         bridge::start(shared.clone(), agent.clone());
