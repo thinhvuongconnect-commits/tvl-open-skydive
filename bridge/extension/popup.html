@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>TVL Dot Handoff</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Giao việc cho Dot</h1>
+  <p id="target">Đang kiểm tra tab hiện tại…</p>
+  <p class="muted">Chọn đúng tài khoản và hội thoại. TVL không đọc lịch sử chat và không tự bấm Gửi.</p>
+  <button id="read" disabled>Nhận việc đang chờ</button>
+  <pre id="preview" hidden></pre>
+  <button id="fill" disabled hidden>Điền vào ô chat này</button>
+  <button id="discard" disabled hidden>Bỏ bản nháp</button>
+  <p id="status" role="status" aria-live="polite"></p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

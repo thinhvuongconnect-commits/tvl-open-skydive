@@ -1,18 +1,32 @@
-name: TVL preview tests
+name: TVL release-candidate tests
 on:
   push:
-    branches: [tvl-secure-preview]
+    branches: [tvl-secure-preview, tvl-v1-candidate]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s bridge/tests -p test_host.py -v
+      - run: node --test bridge/tests/*.test.mjs
+      - run: node --check bridge/extension/popup.js
   macos-arm64:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustc --version && cargo --version && uname -m && test "$(uname -m)" = arm64
-      - run: rustc --edition=2024 --test src/tvl.rs -o /tmp/tvl-tests && /tmp/tvl-tests
+      - run: uname -m && test "$(uname -m)" = arm64 && sw_vers && rustc --version && cargo --version
+      - run: rustc --edition=2024 --test src/tvl.rs -o "$RUNNER_TEMP/tvl-tests" && "$RUNNER_TEMP/tvl-tests"
+      - run: python3 -m unittest discover -s bridge/tests -p test_host.py -v
+      - run: node --test bridge/tests/*.test.mjs
       - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: file target/release/open-skydive

@@ -335,16 +335,34 @@ impl Agent {
                 Err(_) => "Không mở được ChatGPT.".into(),
             },
             Some(Request::Dot(body)) => {
-                let address = std::env::var("TVL_DOT_EMAIL").unwrap_or_default();
-                match crate::tvl::draft(&address, &body) {
-                    Ok(uri) => match open_target(&uri) {
-                        Ok(()) => "Đã yêu cầu mở nháp cho Dot. Kiểm tra tài khoản gửi, người nhận và nội dung rồi tự bấm Gửi.".into(),
-                        Err(_) => "Không mở được ứng dụng email.".into(),
+                match dirs::home_dir().map(|home| crate::tvl::enqueue(&home, &body)) {
+                    Some(Ok(())) => {
+                        // Activate Chrome, but never choose an account or a chat for the user.
+                        let _ = open_app("Google Chrome");
+                        "Đã chuẩn bị việc cục bộ trong 5 phút. Chọn đúng hội thoại Dot, bấm TVL, kiểm tra rồi điền vào chat. Chưa gửi.".into()
                     },
-                    Err(reason) => reason.into(),
+                    Some(Err(e)) if e.kind() == std::io::ErrorKind::AlreadyExists =>
+                        "Đang có một việc chưa xử lý. Nhận hoặc bỏ việc cũ trong TVL trước khi giao việc mới.".into(),
+                    Some(Err(e)) if e.kind() == std::io::ErrorKind::InvalidInput =>
+                        "Nội dung nhiệm vụ không hợp lệ hoặc quá dài.".into(),
+                    _ => "Cầu nối Dot chưa được cấu hình hoặc không an toàn. Không chuyển dữ liệu.".into(),
                 }
             },
-            None => "Bản TVL preview chỉ hỗ trợ mở ứng dụng được phép hoặc 'Giao việc cho Dot: ...'. Chưa bật hội thoại AI hay điều khiển chuột.".into(),
+            Some(Request::OpenFolder(folder)) => {
+                match dirs::home_dir().map(|home| std::process::Command::new("/usr/bin/open").arg(home.join(folder)).status()) {
+                    Some(Ok(s)) if s.success() => format!("Đã yêu cầu mở thư mục {folder}."),
+                    _ => format!("Không mở được thư mục {folder}."),
+                }
+            },
+            Some(Request::Volume(percent)) => {
+                // Fixed AppleScript with only a validated number, no arbitrary scripts.
+                match std::process::Command::new("/usr/bin/osascript")
+                    .args(["-e", &format!("set volume output volume {percent}")]).status() {
+                    Ok(s) if s.success() => format!("Đã đặt âm lượng {percent} phần trăm."),
+                    _ => "Không đặt được âm lượng.".into(),
+                }
+            },
+            None => "TVL chỉ hỗ trợ mở ứng dụng, thư mục cho phép, âm lượng hoặc 'Giao việc cho Dot: ...'. Chưa bật điều khiển chuột tự động.".into(),
         };
         if self.shared.config.read().voice.speak_replies {
             let settings = crate::speech::Settings { api: None, voice: Some("Linh".into()) };

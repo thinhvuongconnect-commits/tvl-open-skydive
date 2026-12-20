@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "TVL Dot Handoff",
+  "description": "Chuyển bản nháp cục bộ vào hội thoại ChatGPT anh tự chọn. Không tự gửi.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+  "action": {
+    "default_title": "TVL Dot",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'"
+  }
+}
