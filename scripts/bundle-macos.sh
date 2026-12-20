@@ -1,67 +1,46 @@
 #!/usr/bin/env bash
-# Build "Open Skydive.app": a proper macOS app with its own Dock icon and its
-# own entries under Privacy & Security (Screen Recording, Accessibility,
-# Microphone), instead of borrowing your terminal's permissions.
+# Local development bundle only. Never installs, changes keychain, or uploads.
 set -euo pipefail
+if [[ "${1:-}" != "--candidate" ]] || [[ "$#" != "1" ]]; then
+  echo "TVL candidate only. Read TVL_PREVIEW.md first. Explicit --candidate required." >&2
+  exit 2
+fi
+[[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]] || {
+  echo "Native macOS arm64 required" >&2; exit 2;
+}
 cd "$(dirname "$0")/.."
-
-cargo build --release
-APP="target/Open Skydive.app"
+cargo test --locked
+cargo build --release --locked
 BIN="target/release/open-skydive"
-VERSION="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
-
-# Start from a clean bundle (only paths inside target/ are removed).
-rm -rf -- "target/Open Skydive.app" "target/OpenSkydive.iconset"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+file "$BIN" | grep -q 'arm64'
+WORK="$(mktemp -d target/tvl-candidate.XXXXXX)"
+APP="$WORK/TVL Open Skydive Candidate.app"
+mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/open-skydive"
-
-# Icon: render the 1024px PNG, then build an .icns with sips + iconutil.
-ICONSET="target/OpenSkydive.iconset"
-mkdir -p "$ICONSET"
-"$BIN" --export-icon target/icon-1024.png >/dev/null
-for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" target/icon-1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-  d=$((s * 2))
-  sips -z "$d" "$d" target/icon-1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
-done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
-
-cat > "$APP/Contents/Info.plist" <<PLIST
+cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Open Skydive</string>
-  <key>CFBundleDisplayName</key><string>Open Skydive</string>
-  <key>CFBundleIdentifier</key><string>dev.openskydive.app</string>
+  <key>CFBundleName</key><string>TVL Open Skydive Candidate</string>
+  <key>CFBundleDisplayName</key><string>TVL Open Skydive Candidate</string>
+  <key>CFBundleIdentifier</key><string>com.tvl.open-skydive.candidate</string>
   <key>CFBundleExecutable</key><string>open-skydive</string>
-  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-  <key>CFBundleVersion</key><string>${VERSION}</string>
-  <key>LSMinimumSystemVersion</key><string>12.3</string>
+  <key>CFBundleShortVersionString</key><string>1.0.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Open Skydive listens while you talk to it so it can start working right away.</string>
-  <key>NSScreenCaptureUsageDescription</key>
-  <string>Open Skydive watches a live feed of your screen so it can operate your computer for you.</string>
+  <string>TVL ghi âm khi anh bật microphone để nhận dạng lệnh cục bộ. Không tự gửi âm thanh lên máy chủ.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
-  <string>Open Skydive turns what you say into text on this Mac, so you can talk to it.</string>
-  <key>NSAppleEventsUsageDescription</key>
-  <string>Open Skydive opens apps and links for you and, if you turn it on, reads where buttons are on a web page.</string>
+  <string>TVL chỉ dùng Speech Recognition khi nhận dạng trên thiết bị được hỗ trợ.</string>
 </dict>
 </plist>
 PLIST
-
-# Sign with the stable local identity (scripts/make-signing-cert.sh) so macOS
-# keeps the permissions across rebuilds; fall back to an ad-hoc signature.
-IDENTITY="Open Skydive Local Signing"
-if security find-certificate -c "$IDENTITY" >/dev/null 2>&1 \
-  && codesign --force --deep --sign "$IDENTITY" "$APP" >/dev/null 2>&1; then
-  echo "Signed with $IDENTITY"
-else
-  codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
-  echo "Signed ad-hoc (run scripts/make-signing-cert.sh to keep permissions across rebuilds)"
-fi
-echo "Built $APP"
-echo "Install with: cp -R \"$APP\" /Applications/"
+/usr/bin/plutil -lint "$APP/Contents/Info.plist"
+/usr/bin/codesign --force --sign - "$APP"
+/usr/bin/codesign --verify --deep --strict "$APP"
+/usr/bin/shasum -a 256 "$APP/Contents/MacOS/open-skydive"
+echo "Development candidate only (ad-hoc, not notarized): $APP"
+echo "No app installed. No keychain changed. Do not distribute or install on a primary Mac."

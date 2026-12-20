@@ -30,3 +30,4 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --release --locked
       - run: file target/release/open-skydive
+      - run: bash scripts/bundle-macos.sh --candidate

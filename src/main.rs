@@ -116,11 +116,13 @@ fn main() -> anyhow::Result<()> {
         }
         match a.as_str() {
             "-h" | "--help" => {
-                print!("{HELP}");
+                if crate::tvl::preview_mode() {
+                    println!("TVL Open Skydive 1.0.0-rc.1 — test candidate only\nOptions: --help --version --config-path --task <TEXT> --chat --no-chat\nSee TVL_PREVIEW.md for restricted operations and testing.");
+                } else { print!("{HELP}"); }
                 return Ok(());
             }
             "-V" | "--version" => {
-                println!("open-skydive {}", env!("CARGO_PKG_VERSION"));
+                if crate::tvl::preview_mode() { println!("TVL Open Skydive 1.0.0-rc.1 (upstream {})", env!("CARGO_PKG_VERSION")); } else { println!("open-skydive {}", env!("CARGO_PKG_VERSION")); }
                 return Ok(());
             }
             "--config-path" => {

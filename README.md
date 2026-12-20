@@ -1,3 +1,16 @@
+# TVL Open Skydive — V1.0 release candidate
+
+**Not a production release.** This branch is intended only for isolated development and validation.
+Read [TVL_PREVIEW.md](TVL_PREVIEW.md) and [TVL_TEST_REPORT.md](TVL_TEST_REPORT.md) first.
+Do not follow the original upstream instructions for granting Accessibility, Screen Recording,
+Full Disk Access, remote access or creating a signing identity. TVL deliberately locks those paths.
+Do not install on a primary Mac. Direct Dot handoff requires the local Chrome extension and user confirmation.
+There is no email handoff, fixed account, auto-send, signed/notarized installer or verified complete desktop agent.
+
+The historical upstream README follows for attribution and technical context; **its installation instructions do not apply to this candidate.**
+
+---
+
 <div align="center">
 
 <img src="docs/hero.png" alt="Open Skydive: tell your computer what to do, watch it happen. The app's cursor parachutes above the clouds toward its command bar." width="100%">

@@ -84,6 +84,10 @@ before compiling. No notarized or signed distributable exists.
 - Run `python3 -m unittest discover -s bridge/tests -p test_host.py -v`.
 - Run `node --test bridge/tests/*.test.mjs`.
 - Run `cargo test --locked`, `cargo build --release --locked`.
+- Development-only bundle: `bash scripts/bundle-macos.sh --candidate` after
+  source review in a test account. It builds/tests into a unique target/
+  directory, uses a separate bundle ID and ad-hoc signature, and never
+  installs apps or changes the keychain. Not a notarized production deliverable.
 - Optional real-browser offline fixture: install a reviewed Playwright version
   in an isolated test environment and its Chromium; then run
   `python3 -m unittest discover -s bridge/tests -p test_dom.py -v`.
