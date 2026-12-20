@@ -10,11 +10,16 @@ Executed:
   popup action ordering, account/tab changes, and once-only draft consumption.
 - Syntax checks: popup.js and preflight.sh passed.
 
+Initial GitHub Actions run 50668795678: Linux bridge job succeeded; macos-15
+runner reported success for native arm64 architecture check, standalone Rust
+tests and Python/Node bridge tests. Full Cargo test/build was still running
+when this evidence was recorded. See the Actions run for final status.
+
 Not verified:
 - Real browser fixture launch blocked: installed Chromium launcher points to a
   missing browser binary; Playwright browser cache is not available.
-- Rust compiler and macOS unavailable locally. The Rust tests (4 in tvl.rs,
-  plus existing project tests) and full Cargo build await native CI.
+- Rust compiler and macOS unavailable locally. Standalone Rust suite ran on
+  native CI; full Cargo build awaits final CI status.
 - Actual Chrome native messaging/ChatGPT UI compatibility, Vietnamese microphone
   quality, TCC, live network and prompt injection, dependency audit, packaging,
   signing and notarization remain release gates.

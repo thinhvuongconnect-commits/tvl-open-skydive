@@ -56,6 +56,11 @@ before compiling. No notarized or signed distributable exists.
   in an isolated test environment and its Chromium; then run
   `python3 -m unittest discover -s bridge/tests -p test_dom.py -v`.
   This intercepts navigation and uses fake pages only, not real ChatGPT.
+- Alternatively with Node 22+ and a reviewed Chrome install, run
+  `node bridge/tests/chrome-smoke.mjs`. This starts a temporary headless
+  browser profile, intercepts the single synthetic conversation URL and
+  blocks other page requests. It tests composer insertion, not the full
+  Chrome extension/native-messaging connection or real account.
 - On a test Chrome profile, load unpacked `bridge/extension` in chrome://extensions.
   Note its ID. Requires Python 3.9+, no pip dependencies for the bridge.
 - Review registration by running

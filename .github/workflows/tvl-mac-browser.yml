@@ -1,0 +1,25 @@
+name: TVL macOS browser and speech probes
+on:
+  push:
+    branches: [tvl-v1-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-browser:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: test "$(uname -m)" = arm64 && node --version
+      - run: node bridge/tests/chrome-smoke.mjs
+  mac-preflight:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sh bridge/preflight.sh
