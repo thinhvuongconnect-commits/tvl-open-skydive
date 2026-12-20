@@ -2994,6 +2994,17 @@ mod guide_tests {
     use super::*;
 
     #[test]
+    fn tvl_safe_defaults_are_fail_closed() {
+        let cfg = Config::default();
+        assert!(crate::tvl::preview_mode());
+        assert!(cfg.behavior.guide_mode && cfg.behavior.confirm_sends);
+        assert!(!cfg.behavior.background_clicks);
+        assert!(!cfg.privacy.save_transcripts && cfg.privacy.private_mode);
+        assert_eq!(cfg.voice.language.as_deref(), Some("vi-VN"));
+        assert_eq!(cfg.voice.engine, crate::config::SpeechEngine::System);
+    }
+
+    #[test]
     fn guide_mode_shows_steps_instead_of_doing_them() {
         let click = Action::Click { at: Some((1.0, 2.0)), button: "left".into(), clicks: 1, target: Some("View job".into()) };
         assert!(guided(&click));
@@ -3010,6 +3021,9 @@ mod guide_tests {
         assert!(guide_line(&Action::Key { combo: "cmd+s".into() }, None).contains("press cmd+s"));
 
         let mut cfg = Config::default();
+        // TVL intentionally defaults to guide mode. Test both explicit states.
+        assert!(cfg.behavior.guide_mode);
+        cfg.behavior.guide_mode = false;
         let plain = instructions(&cfg, (1470, 956), (1280, 832), CoordinateSpace::Normalized1000, false, true);
         assert!(!plain.contains("GUIDE MODE"));
         cfg.behavior.guide_mode = true;

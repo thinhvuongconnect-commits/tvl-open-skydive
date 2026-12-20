@@ -20,8 +20,19 @@ Run 50668965085: macOS 15.8.3 arm64 VirtualMac2,1. Real Chrome offline
 fixture passed all six scenarios (textarea, editable, existing draft, wrong
 chat, ambiguous composer, route change during focus). The preflight found a
 Vietnamese system voice and vi-VN recognizer, but reported on-device
-recognition=false. The new optional local Whisper adapter is not validated
-with real model or microphone; no assets were fetched.
+recognition=false. At that stage no Whisper assets had been fetched.
+The later isolated model test is tracked separately below.
+
+Runs 50669211626 and 50669317107: the complete Rust project compiled on
+macOS ARM64 and ran tests; 298 passed, 1 failed, 17/18 ignored. The remaining
+failure was an existing guide-mode test which assumed the upstream default was
+false. TVL deliberately changes the default to true. The test is updated to
+assert this safe default and test both explicit modes, without weakening
+runtime restrictions. A new test asserts private/guide/voice defaults.
+Final Cargo test/build and packaging result still requires CI verification.
+The separate isolated Whisper test run 50669317232 built pinned v1.8.3 CLI,
+verified the pinned model and generated synthetic speech, then started the
+actual adapter test. No real user microphone or data were used.
 
 Not verified:
 - Real browser fixture launch was blocked in local Linux: installed Chromium
