@@ -238,13 +238,13 @@ impl Default for VoiceConfig {
     fn default() -> Self {
         Self {
             enabled: true,
-            engine: SpeechEngine::default(),
+            engine: SpeechEngine::System,
             base_url: "https://api.openai.com/v1".into(),
             api_key_env: "OPENAI_API_KEY".into(),
             api_key: None,
             api_key_file: None,
             model: "whisper-1".into(),
-            language: None,
+            language: Some("vi-VN".into()),
             early_start: true,
             pause_seconds: 0.7,
             silence_threshold: 0.012,
@@ -385,14 +385,14 @@ impl Default for BehaviorConfig {
             mouse_speed: MouseSpeed::Normal,
             review_seconds: 3.0,
             confirm_sends: true,
-            max_turns: 200,
+            max_turns: 30,
             hotkey: "cmd+shift+space".into(),
             open_chat_on_launch: true,
             compact: true,
-            stay_awake: true,
-            background_clicks: true,
+            stay_awake: false,
+            background_clicks: false,
             read_pages: false,
-            guide_mode: false,
+            guide_mode: true,
             allow_other_apps: false,
         }
     }
@@ -443,8 +443,8 @@ pub struct PrivacyConfig {
 impl Default for PrivacyConfig {
     fn default() -> Self {
         Self {
-            save_transcripts: true,
-            private_mode: false,
+            save_transcripts: false,
+            private_mode: true,
         }
     }
 }
@@ -589,7 +589,7 @@ impl Default for RealtimeConfig {
             api_key_env: None,
             api_key_file: None,
             voice: None,
-            language: None,
+            language: Some("vi-VN".into()),
             frames_per_second: 1.0,
         }
     }
@@ -669,7 +669,7 @@ impl Config {
         }
         dirs::config_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("open-skydive")
+            .join("tvl-open-skydive")
     }
 
     pub fn data_dir() -> PathBuf {
@@ -678,7 +678,7 @@ impl Config {
         }
         dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("."))
-            .join("open-skydive")
+            .join("tvl-open-skydive")
     }
 
     pub fn path() -> PathBuf {
@@ -702,6 +702,15 @@ impl Config {
             cfg
         };
         cfg.apply_env();
+        if crate::tvl::preview_mode() {
+            cfg.privacy.save_transcripts = false;
+            cfg.privacy.private_mode = true;
+            cfg.voice.engine = SpeechEngine::System;
+            cfg.voice.language = Some("vi-VN".into());
+            cfg.voice.tts_engine = SpeechEngine::System;
+            cfg.decider = None;
+            cfg.mcp.servers.clear();
+        }
         Ok(cfg)
     }
 

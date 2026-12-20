@@ -290,6 +290,10 @@ impl Agent {
     fn main_loop(&mut self) {
         while let Ok(cmd) = self.rx.recv() {
             match cmd {
+                AgentCmd::Message(t) | AgentCmd::Chat(t) if crate::tvl::preview_mode() => self.tvl_direct(&t),
+                AgentCmd::FromApp(_) | AgentCmd::Live(true) if crate::tvl::preview_mode() => {
+                    self.shared.push_feed(FeedKind::System, "TVL: nguồn lệnh bên ngoài và Live cloud bị khóa.".into());
+                }
                 AgentCmd::Message(t) if self.instant(&t) => {}
                 AgentCmd::Message(t) | AgentCmd::FromApp(t) => {
                     self.repeats.user_asked(&t);
@@ -309,6 +313,33 @@ impl Agent {
                 _ => {}
             }
         }
+    }
+
+    fn tvl_direct(&mut self, text: &str) {
+        use crate::tvl::Request;
+        let message = match crate::tvl::parse(text) {
+            Some(Request::OpenApp(name)) => match open_app(name) {
+                Ok(()) => format!("Đã yêu cầu mở {name}."),
+                Err(_) => format!("Không mở được {name}."),
+            },
+            Some(Request::ChatGpt) => match open_target("https://chatgpt.com/") {
+                Ok(()) => "Đã yêu cầu mở ChatGPT.".into(),
+                Err(_) => "Không mở được ChatGPT.".into(),
+            },
+            Some(Request::Dot(body)) => {
+                let address = std::env::var("TVL_DOT_EMAIL").unwrap_or_default();
+                match crate::tvl::draft(&address, &body) {
+                    Ok(uri) => match open_target(&uri) {
+                        Ok(()) => "Đã yêu cầu mở nháp cho Dot. Kiểm tra tài khoản gửi, người nhận và nội dung rồi tự bấm Gửi.".into(),
+                        Err(_) => "Không mở được ứng dụng email.".into(),
+                    },
+                    Err(reason) => reason.into(),
+                }
+            },
+            None => "Bản TVL preview chỉ hỗ trợ mở ứng dụng được phép hoặc 'Giao việc cho Dot: ...'. Chưa bật hội thoại AI hay điều khiển chuột.".into(),
+        };
+        self.shared.push_feed(FeedKind::System, message);
+        self.shared.repaint();
     }
 
     /// Keys and text go to the app the user is working in, never into Open
@@ -337,6 +368,7 @@ impl Agent {
     /// Run `text` at once if it is an instant command ("scroll down",
     /// "next tab", "again"): no model call. Only while idle and not live.
     fn instant(&mut self, text: &str) -> bool {
+        if crate::tvl::preview_mode() { return false; }
         if self.shared.live.load(Ordering::SeqCst) {
             return false;
         }
@@ -1433,6 +1465,7 @@ impl Agent {
     /// Connect configured MCP servers (cheap when unchanged) and give ones
     /// that are just starting a moment, so their tools are offered.
     fn sync_extensions(&self, cfg: &Config) {
+        if crate::tvl::preview_mode() { return; }
         let hub = mcp::Hub::global();
         hub.sync(&cfg.mcp.servers);
         hub.wait_ready(Duration::from_millis(1500));
@@ -1440,6 +1473,7 @@ impl Agent {
 
     /// Run a skill or MCP tool call. `None` when the call is neither.
     fn execute_extension(&mut self, call: &ToolCall) -> Option<(String, After)> {
+        if crate::tvl::preview_mode() { return Some(("TVL preview blocks all extensions".into(), After::Interrupt)); }
         if call.name == skills::TOOL {
             let cfg = self.shared.config.read().skills.clone();
             let name = call.args.get("name").and_then(|v| v.as_str()).unwrap_or("?");
@@ -1634,6 +1668,7 @@ impl Agent {
     }
 
     fn execute_inner(&mut self, call: &ToolCall) -> (String, After) {
+        if crate::tvl::preview_mode() { return ("TVL preview blocks all model tools".into(), After::Interrupt); }
         if let Some(r) = self.execute_extension(call) {
             return r;
         }
@@ -2400,7 +2435,7 @@ impl Agent {
     fn review(&mut self, desc: &str, reason: &str, waits: bool) -> ReviewOutcome {
         let (secs, waits) = {
             let b = &self.shared.config.read().behavior;
-            (b.review_seconds.max(0.0), waits && b.confirm_sends)
+            (b.review_seconds.max(0.0), crate::tvl::preview_mode() || (waits && b.confirm_sends))
         };
         let review = Review {
             description: desc.to_string(),

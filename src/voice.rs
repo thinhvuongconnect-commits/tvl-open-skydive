@@ -618,7 +618,7 @@ fn transcriber(
                 // Hands-free, the microphone also hears talk that isn't for
                 // us (a call, a TV, someone in the room): with a decider,
                 // a phrase that isn't clearly a request is checked first.
-                let dcfg = shared.config.read().decider.clone();
+                let dcfg = if crate::tvl::preview_mode() { None } else { shared.config.read().decider.clone() };
                 if !shared.running.load(Ordering::SeqCst)
                     && !crate::intent::wants_computer(&t)
                     && !t.to_lowercase().contains("skydive")
@@ -663,6 +663,7 @@ fn transcribe(
     samples: &[f32],
     rate: u32,
 ) -> Result<String> {
+    if crate::tvl::preview_mode() { anyhow::bail!("TVL preview blocks cloud transcription"); }
     let wav = encode_wav(samples, rate)?;
     let mut form = reqwest::blocking::multipart::Form::new()
         .part(
@@ -752,9 +753,10 @@ mod system {
                 let request = SFSpeechAudioBufferRecognitionRequest::new();
                 request.setShouldReportPartialResults(true);
                 request.setAddsPunctuation(true);
-                if rec.0.supportsOnDeviceRecognition() {
-                    request.setRequiresOnDeviceRecognition(true);
+                if !rec.0.supportsOnDeviceRecognition() {
+                    return Err(anyhow!("TVL: Vietnamese on-device recognition unavailable"));
                 }
+                request.setRequiresOnDeviceRecognition(true);
                 let format = AVAudioFormat::initStandardFormatWithSampleRate_channels(
                     AVAudioFormat::alloc(),
                     rate as f64,
@@ -905,9 +907,10 @@ mod system {
             let request = SFSpeechAudioBufferRecognitionRequest::new();
             request.setShouldReportPartialResults(false);
             request.setAddsPunctuation(true);
-            if recognizer.supportsOnDeviceRecognition() {
-                request.setRequiresOnDeviceRecognition(true);
+            if !recognizer.supportsOnDeviceRecognition() {
+                return Err(anyhow!("TVL: Vietnamese on-device recognition unavailable"));
             }
+            request.setRequiresOnDeviceRecognition(true);
 
             let format = AVAudioFormat::initStandardFormatWithSampleRate_channels(
                 AVAudioFormat::alloc(),

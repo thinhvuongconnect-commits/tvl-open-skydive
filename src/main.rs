@@ -21,6 +21,7 @@ mod demo;
 mod guard;
 mod instant;
 mod intent;
+mod tvl;
 mod lessons;
 mod links;
 mod llm;
@@ -109,6 +110,9 @@ fn main() -> anyhow::Result<()> {
     let mut chat_flag: Option<bool> = None;
     let mut listen = false;
     while let Some(a) = args.next() {
+        if crate::tvl::preview_mode() && !matches!(a.as_str(), "-h" | "--help" | "-V" | "--version" | "--config-path" | "--task" | "--chat" | "--no-chat") {
+            anyhow::bail!("TVL preview: disabled command-line option");
+        }
         match a.as_str() {
             "-h" | "--help" => {
                 print!("{HELP}");
@@ -315,12 +319,14 @@ fn main() -> anyhow::Result<()> {
         cfg.model.vision,
         cfg.model.tool_protocol
     );
-    skills::install_bundled();
-    mcp::Hub::global().sync(&cfg.mcp.servers);
+    if !crate::tvl::preview_mode() {
+        skills::install_bundled();
+        mcp::Hub::global().sync(&cfg.mcp.servers);
+    }
     let open_chat = chat_flag.unwrap_or(cfg.behavior.open_chat_on_launch && task.is_none() && !demo);
     let shared = shared::Shared::new(cfg);
     let usage = Arc::new(usage::Usage::load());
-    if !demo && !capture::LiveFeed::screen_access(true) {
+    if !crate::tvl::preview_mode() && !demo && !capture::LiveFeed::screen_access(true) {
         shared.notice(
             "Screen Recording is off for Open Skydive. Turn it on in System Settings → \
              Privacy & Security → Screen Recording, then reopen the app.",
@@ -331,9 +337,11 @@ fn main() -> anyhow::Result<()> {
     watch::start(shared.clone());
     awake::start(shared.clone());
     let agent = agent::spawn(shared.clone(), feed.clone(), usage.clone());
-    bridge::start(shared.clone(), agent.clone());
-    telegram::start(shared.clone(), agent.clone(), feed.clone());
-    phone::start(shared.clone(), agent.clone(), feed.clone());
+    if !crate::tvl::preview_mode() {
+        bridge::start(shared.clone(), agent.clone());
+        telegram::start(shared.clone(), agent.clone(), feed.clone());
+        phone::start(shared.clone(), agent.clone(), feed.clone());
+    }
     if let Some(t) = task {
         let _ = agent.send(agent::AgentCmd::Message(t));
     }

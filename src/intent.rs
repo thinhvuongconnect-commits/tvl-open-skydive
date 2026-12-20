@@ -20,17 +20,20 @@ pub enum Intent {
 }
 
 const STOP: &[&str] = &[
+    "dừng", "dừng lại", "dừng ngay", "hủy", "thôi", "ngừng lại",
     "stop", "stop it", "stop that", "stop now", "cancel", "cancel that", "cancel it",
     "never mind", "nevermind", "forget it", "abort", "quit", "quit it", "enough", "that's enough",
     "thats enough", "halt", "stop working", "stop everything", "kill it", "shut it down",
 ];
 const PAUSE: &[&str] = &[
+    "chờ", "chờ chút", "tạm dừng", "đợi chút",
     "wait", "pause", "hold on", "hold up", "hang on", "one sec", "one second", "one moment",
     "just a sec", "just a second", "wait a sec", "wait a second", "wait a minute", "wait a moment",
     "hold on a sec", "hold on a second", "hang on a sec", "hang on a second", "hold it",
     "give me a sec", "give me a second", "freeze",
 ];
 const RESUME: &[&str] = &[
+    "tiếp tục", "làm tiếp",
     "continue", "go on", "go ahead", "keep going", "carry on", "resume", "proceed", "go",
     "you can continue", "keep at it", "back to it", "all good",
 ];
@@ -39,6 +42,7 @@ const YES: &[&str] = &[
     "yes send it", "yes do it", "approve", "looks good", "that's fine", "thats fine", "correct",
 ];
 const NO: &[&str] = &[
+    "không", "đừng gửi", "chưa gửi", "hủy bỏ",
     "no", "nope", "don't", "dont", "don't send", "dont send", "don't do it", "dont do it",
     "no don't", "no dont", "not yet", "cancel", "stop", "no stop",
 ];
@@ -79,6 +83,7 @@ pub fn normalize(text: &str) -> String {
 
 /// Verbs that ask Open Skydive to do something on the computer.
 const ACTION_VERBS: &[&str] = &[
+    "mở", "tìm", "nhấp", "bấm", "cuộn", "gõ", "nhập", "đóng", "chuyển", "xóa", "lưu", "gửi", "giao",
     "open", "launch", "start", "go", "navigate", "visit", "click", "tap", "press", "hit",
     "type", "enter", "search", "google", "find", "look", "browse", "play", "close", "quit",
     "scroll", "select", "copy", "paste", "send", "email", "message", "text", "reply", "book",
@@ -91,6 +96,7 @@ const ACTION_VERBS: &[&str] = &[
 
 /// Words in front of the verb that don't change the request.
 const LEAD_IN: &[&str] = &[
+    "anh", "em", "hãy", "giúp", "vui", "lòng",
     "can", "could", "would", "will", "you", "please", "hey", "ok", "okay", "so", "and", "then",
     "now", "also", "just", "i", "want", "need", "to", "let's", "lets", "go", "ahead", "after",
     "that", "next", "first", "skydive", "um", "uh", "right", "alright", "quickly",
@@ -192,7 +198,7 @@ pub fn handle(shared: &Shared, agent: &Sender<AgentCmd>, text: &str) -> bool {
             let _ = agent.send(AgentCmd::Resume);
         }
         Intent::Yes => {
-            let _ = agent.send(AgentCmd::ApproveReview);
+            if !crate::tvl::preview_mode() { let _ = agent.send(AgentCmd::ApproveReview); }
         }
         Intent::No => {
             let _ = agent.send(AgentCmd::CancelReview);
