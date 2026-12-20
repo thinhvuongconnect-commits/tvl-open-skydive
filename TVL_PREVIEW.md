@@ -55,7 +55,8 @@ libraries. Provision the reviewed arm64 CLI and multilingual small model as
 The published model revision and SHA-256 are pinned:
 https://huggingface.co/ggerganov/whisper.cpp/blob/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-small.bin
 (SHA-256 1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b).
-CLI source: https://github.com/ggml-org/whisper.cpp . Do not trust an arbitrary
+CLI smoke-test source: https://github.com/ggml-org/whisper.cpp/commit/2eeeba56e9edd762b4b38467bab96c2517163158
+(verified upstream release v1.8.3, 2026-01-15). Do not trust an arbitrary
 prebuilt binary solely because a hash was supplied.
 
 After audit, launch the test app with TVL_WHISPER_ENABLE=1 and
@@ -65,7 +66,10 @@ feeds WAV over stdin, specifies Vietnamese and CPU mode, limits audio/output
 and runtime, and requests the legacy macOS sandbox to deny network and file
 writes. Failure stays local; no automatic cloud fallback. Legacy sandbox-exec
 is not a complete security boundary and could fail depending on macOS version.
-This adapter has not yet been exercised with the real model/microphone.
+The separate isolated CI smoke test builds the pinned source, downloads only
+the pinned public model, and generates synthetic Vietnamese speech. It never
+uses actual user audio or credentials. See CI for result. Real microphone
+and native UI have not been tested.
 Verify latency, recognition errors, dependencies and network behavior before use.
 Turning off the mic invalidates pending transcripts from its stopped session;
 it does not retract an already-staged draft or sent message.

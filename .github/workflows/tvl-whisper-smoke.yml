@@ -1,0 +1,48 @@
+name: TVL offline Vietnamese speech smoke
+on:
+  push:
+    branches: [tvl-v1-candidate]
+    paths: [src/tvl_whisper.rs, .github/workflows/tvl-whisper-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-whisper:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ggml-org/whisper.cpp
+          ref: 2eeeba56e9edd762b4b38467bab96c2517163158
+          path: whisper-src
+          persist-credentials: false
+      - name: Build pinned CLI without shared libraries or GPU
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(git -C whisper-src rev-parse HEAD)" = 2eeeba56e9edd762b4b38467bab96c2517163158
+          cmake -S whisper-src -B "$RUNNER_TEMP/whisper-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_METAL=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DWHISPER_BUILD_EXAMPLES=ON
+          cmake --build "$RUNNER_TEMP/whisper-build" --config Release --target whisper-cli --parallel 3
+          file "$RUNNER_TEMP/whisper-build/bin/whisper-cli"
+      - name: Prepare pinned test model in ephemeral CI home
+        run: |
+          umask 077
+          mkdir -m 700 "$HOME/.tvl-whisper"
+          cp "$RUNNER_TEMP/whisper-build/bin/whisper-cli" "$HOME/.tvl-whisper/whisper-cli"
+          chmod 500 "$HOME/.tvl-whisper/whisper-cli"
+          curl --fail --location --proto '=https' --max-time 240 --output "$HOME/.tvl-whisper/ggml-small.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/c521a4b02f422512d734391fdf08bb08c0862f68/ggml-small.bin
+          printf '%s  %s\n' 1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b "$HOME/.tvl-whisper/ggml-small.bin" | shasum -a 256 -c -
+          chmod 400 "$HOME/.tvl-whisper/ggml-small.bin"
+      - name: Generate synthetic speech only
+        run: |
+          /usr/bin/say -v Linh -o "$RUNNER_TEMP/tvl-vietnamese.aiff" "Xin chào, đây là một bài kiểm tra tiếng Việt."
+          /usr/bin/afconvert -f WAVE -d LEI16@16000 -c 1 "$RUNNER_TEMP/tvl-vietnamese.aiff" "$RUNNER_TEMP/tvl-vietnamese.wav"
+      - name: Exercise actual local adapter
+        run: |
+          export TVL_WHISPER_ENABLE=1
+          export TVL_WHISPER_CLI_SHA256="$(shasum -a 256 "$HOME/.tvl-whisper/whisper-cli" | awk '{print $1}')"
+          export TVL_WHISPER_TEST_WAV="$RUNNER_TEMP/tvl-vietnamese.wav"
+          cargo test --locked tvl_whisper::mac::tests::synthetic_vietnamese_offline -- --ignored --nocapture

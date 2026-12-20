@@ -36,7 +36,7 @@ mod mac {
 
     fn verify_sha(path: &Path, expected: &str) -> Result<()> {
         if !valid_hash(expected) { bail!("invalid expected SHA-256"); }
-        let out = Command::new("/usr/bin/shasum").env_clear().args(["-a","256"]).arg(path).output()?;
+        let out = Command::new("/usr/bin/shasum").env_clear().env("PATH","/usr/bin:/bin").args(["-a","256"]).arg(path).output()?;
         let s = String::from_utf8(out.stdout)?;
         if !out.status.success() || s.split_whitespace().next() != Some(expected) {
             bail!("local speech asset hash mismatch");
@@ -115,6 +115,15 @@ mod mac {
         fn sandbox_policy_no_network_or_writes() {
             assert!(PROFILE.contains("(deny network*)"));
             assert!(PROFILE.contains("(deny file-write*)"));
+        }
+        #[test]
+        #[ignore = "requires pinned model, reviewed locally built CLI and synthetic WAV"]
+        fn synthetic_vietnamese_offline() {
+            let path=std::env::var("TVL_WHISPER_TEST_WAV").expect("fixture WAV path");
+            let text=transcribe(std::fs::read(path).expect("fixture WAV")).expect("offline recognizer");
+            let normalized=text.to_lowercase();
+            assert!(normalized.contains("xin chào") && normalized.contains("tiếng việt"),
+                    "synthetic fixture transcript: {text}");
         }
     }
 }
